@@ -6,10 +6,13 @@
 // All dimensions are in millimeters (mm)
 keyboard_width  = 1300; // Interior width needed for keyboard
 keyboard_depth  = 300;  // Interior depth needed for keyboard
-keyboard_height = 150;  // Height clearance for the keyboard keys
-stand_height    = 730;  // Floor to bottom of keyboard shelf
+keyboard_height = 200;  // Height of the keyboard unit
+keyboard_top_height = 730; // Playing-surface height: top of the keyboard above the floor
 
 material_thickness = 18; // e.g., 18mm plywood or MDF
+
+// Floor to bottom of keyboard shelf, derived so the keyboard TOP lands at keyboard_top_height.
+stand_height       = keyboard_top_height - material_thickness - keyboard_height;
 back_panel_height  = stand_height + material_thickness; // Full back wall: floor to keyboard shelf
 
 // Bottom box (cabinet) depth — front-to-back.
@@ -39,6 +42,14 @@ support_height     = 24;  // Thickness of the horizontal support board
 upper_box_height   = 380; // Height of the upper body above the cabinet top
 upper_box_depth    = top_shelf_depth; // Matches the top shelf footprint
 
+// --- Roll-out Table (rolls in/out of the lower cabinet) ---
+table_clearance    = 20; // Gap around the table inside the cabinet
+table_panel        = 18; // Table panel thickness
+table_wheel_dia    = 50; // Caster wheel diameter
+table_caster_height = 78; // Floor to mounting plate (wheel + fork + swivel)
+table_wheel_inset  = 70; // Wheel set-in from the table corners
+table_pull_out     = 400; // 0 = stowed inside; increase to roll it out the front (mm)
+
 // ==========================================
 // RENDERING THE PARTS
 // ==========================================
@@ -46,6 +57,7 @@ upper_box_depth    = top_shelf_depth; // Matches the top shelf footprint
 piano_shell();
 pedal_unit();
 upper_cabinet();
+rolling_table();
 
 module piano_shell() {
     color("SaddleBrown") {
@@ -136,5 +148,89 @@ module upper_cabinet() {
         // Top lid
         translate([0, 0, base_z + upper_box_height])
             cube([total_width, upper_box_depth, material_thickness]);
+    }
+}
+
+// ==========================================
+// ROLL-OUT TABLE
+// A wheeled box (3 sides + top, open front & bottom)
+// sized to nest in the lower cabinet where the pedals
+// are, and roll out the front like a drawer/desk.
+// Set table_pull_out to slide it in (0) or out (>0).
+// ==========================================
+module rolling_table() {
+    c = table_clearance;
+    t = table_panel;
+    w = keyboard_width - 2 * c;                 // width: fits between the side panels
+    d = box_depth - material_thickness - 2 * c; // depth: fits between back wall and front
+    h = stand_height - c;                       // overall height: top clears the shelf
+    body_bottom = table_caster_height;          // body rides on top of the casters
+
+    // Stowed back-left interior corner, plus pull-out travel toward the front (+Y).
+    ox = material_thickness + c;
+    oy = material_thickness + c + table_pull_out;
+
+    translate([ox, oy, 0]) {
+        color("Peru") {
+            // Back side (faces the back wall)
+            translate([0, 0, body_bottom])
+                cube([w, t, h - body_bottom]);
+            // Left side
+            translate([0, 0, body_bottom])
+                cube([t, d, h - body_bottom]);
+            // Right side
+            translate([w - t, 0, body_bottom])
+                cube([t, d, h - body_bottom]);
+            // Top surface
+            translate([0, 0, h - t])
+                cube([w, d, t]);
+        }
+
+        // Four swivel casters at the bottom corners.
+        wi = table_wheel_inset;
+        for (wx = [wi, w - wi], wy = [wi, d - wi])
+            translate([wx, wy, 0])
+                caster();
+    }
+}
+
+// ==========================================
+// SWIVEL CASTER
+// Wheel + fork + king-pin + mounting plate, built from
+// the floor up to z = table_caster_height (the body sits
+// on the plate). Wheel rolls in Y with a trailing offset.
+// ==========================================
+module caster() {
+    wr  = table_wheel_dia / 2;          // wheel radius
+    wt  = 18;                           // wheel thickness
+    ft  = 5;                            // fork plate thickness
+    off = wr * 0.45;                    // trailing offset behind the swivel axis
+    crown_z = table_caster_height - 18; // top of the fork arms / crown
+    pin_r   = 7;                        // king-pin radius
+    plate   = 56;                       // mounting plate side
+
+    // Rubber wheel — rolls in Y, offset behind the swivel axis.
+    translate([0, -off, wr])
+        rotate([0, 90, 0])
+            color("DimGray")
+                cylinder(h = wt, r = wr, center = true, $fn = 32);
+
+    color("Silver") {
+        // Fork: two side plates straddling the wheel.
+        for (x0 = [-(wt / 2 + ft), wt / 2])
+            translate([x0, -off - wr, wr])
+                cube([ft, 2 * wr, crown_z - wr]);
+
+        // Fork crown connecting the arms.
+        translate([-(wt / 2 + ft), -off - wr, crown_z - ft])
+            cube([wt + 2 * ft, 2 * wr, ft]);
+
+        // Swivel king-pin up to the mounting plate.
+        translate([0, 0, crown_z - ft])
+            cylinder(h = table_caster_height - (crown_z - ft) - ft, r = pin_r, $fn = 20);
+
+        // Mounting plate fixed to the underside of the table.
+        translate([-plate / 2, -plate / 2, table_caster_height - ft])
+            cube([plate, plate, ft]);
     }
 }
