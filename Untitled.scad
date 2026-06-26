@@ -16,6 +16,9 @@
 // All dimensions in millimeters (mm).
 // ==========================================
 
+// --- Mode ---
+piano_mode = true; // false = table (legs extended out front); true = piano (legs tucked inside the shell)
+
 // --- Keyboard ---
 keyboard_width      = 1300; // Clear width the cradle holds the keyboard in
 keyboard_depth      = 300;  // Keyboard depth
@@ -27,7 +30,7 @@ material_thickness  = 18; // e.g., 18mm plywood or MDF
 // Floor to bottom of keyboard shelf, derived so the keyboard TOP lands at keyboard_top_height.
 stand_height        = keyboard_top_height - material_thickness - keyboard_height;
 
-box_depth = 650; // Cabinet depth, front-to-back
+box_depth = 720; // Cabinet depth, front-to-back (deep enough for the legs to fully tuck in)
 
 // --- Keyboard cradle (inner keyboard holder) ---
 cradle_wall = 18; // Cradle side-wall thickness
@@ -36,6 +39,7 @@ cradle_wall = 18; // Cradle side-wall thickness
 leg_thick        = 18;  // Flat leg panel thickness (matches the cradle wall)
 leg_side_clear   = 2;   // Clearance between the leg and each slot wall (snug sliding fit)
 leg_inside       = 50;  // How much stays inside the slot when deployed (steadies it)
+leg_reach        = 650; // How far the leg's far end extends beyond the front face
 leg_wheel_dia    = 56;  // Caster diameter (touches the floor)
 leg_wheel_width  = 44;  // Caster width — WIDER than the leg+slot, so the walls are grooved
 wheel_from_front = 150; // Caster position from the leg's outboard (front) end
@@ -49,8 +53,13 @@ total_depth = box_depth;
 top_shelf_depth = total_depth - keyboard_depth;
 side_height = stand_height + keyboard_height + material_thickness; // top of side panels (= keyboard_top_height)
 
-leg_length = total_depth;                 // same depth as the cradle wall ("same shape")
-leg_deploy = leg_length - leg_inside;     // almost all the way out by default
+leg_length = leg_reach + leg_inside;      // sized so the tip reaches leg_reach beyond the front face
+// Leg back position (Y) by mode:
+//   table  -> extended: leg_inside stays inside, tip reaches leg_reach beyond the front face
+//   piano  -> retracted: front edge flush with the front face (legs tucked into the side slots)
+leg_back_y = piano_mode
+    ? total_depth - leg_length
+    : total_depth - leg_inside;
 groove_top = leg_wheel_dia + 6;           // height of the wheel grooves in the walls
 
 // X reference positions
@@ -107,9 +116,10 @@ module piano_shell() {
             wheel_groove(wheel_cx_L - leg_wheel_width / 2 - groove_margin, material_thickness);
             wheel_groove(slot_xR + leg_slot_width, wheel_cx_R + leg_wheel_width / 2 + groove_margin);
         }
-        // Back wall (full interior width, floor up to the keyboard shelf)
-        translate([material_thickness, 0, 0])
-            cube([total_width - 2 * material_thickness, material_thickness, side_height]);
+        // Back wall (behind the keyboard only; the leg slots stay open at the
+        // back so the legs can retract through them in piano mode)
+        translate([kb_xL, 0, 0])
+            cube([keyboard_width, material_thickness, side_height]);
         // Top lid / music shelf
         translate([0, 0, side_height])
             cube([total_width, top_shelf_depth, material_thickness]);
@@ -154,7 +164,7 @@ module pull_out_legs() {
 module side_leg(slot_x) {
     floor_gap = leg_wheel_dia / 2;                  // panel bottom z = caster centre height
     lx        = slot_x + leg_side_clear;            // leg centred in the snug slot
-    ly        = leg_deploy;                         // panel back position (Y); 0 = stowed
+    ly        = leg_back_y;                          // panel back position (Y) when extended
     wheel_cx  = slot_x + leg_slot_width / 2;        // caster centre (X)
     wheel_y   = ly + leg_length - wheel_from_front; // caster near the outboard end
     hole_top  = leg_wheel_dia + 6;                  // top of the wheel hole in the leg
