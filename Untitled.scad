@@ -10,7 +10,7 @@ keyboard_height = 150;  // Height clearance for the keyboard keys
 stand_height    = 730;  // Floor to bottom of keyboard shelf
 
 material_thickness = 18; // e.g., 18mm plywood or MDF
-back_panel_height  = 650; // Privacy screen height
+back_panel_height  = stand_height + material_thickness; // Full back wall: floor to keyboard shelf
 
 // Bottom box (cabinet) depth — front-to-back.
 box_depth = 650; // 65 cm
@@ -61,8 +61,8 @@ module piano_shell() {
         translate([material_thickness, material_thickness, stand_height])
             cube([keyboard_width, total_depth - material_thickness, material_thickness]);
             
-        // 4. Back Privacy Panel
-        translate([material_thickness, 0, stand_height + material_thickness - back_panel_height])
+        // 4. Back Wall (full height: floor up to the keyboard shelf)
+        translate([material_thickness, 0, 0])
             cube([keyboard_width, material_thickness, back_panel_height]);
             
         // 5. Top Lid / Music Stand Shelf
@@ -95,9 +95,9 @@ module pedal_unit() {
             cube([pedal_box_width, pedal_box_depth, pedal_box_height]);
 
         // 2. Horizontal support board tying the pedal box back to the cabinet base.
-        // Runs along the floor from the back of the box to the back panel.
-        translate([(total_width - support_width) / 2, material_thickness, 0])
-            cube([support_width, box_y - material_thickness, support_height]);
+        // Runs along the floor from the back of the box all the way to the back wall.
+        translate([(total_width - support_width) / 2, 0, 0])
+            cube([support_width, box_y, support_height]);
     }
 
     // 3. Individual pedals projecting forward toward the player.
