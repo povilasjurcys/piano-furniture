@@ -19,6 +19,11 @@
 // --- Mode ---
 piano_mode = true; // false = table (legs extended out front); true = piano (legs tucked inside the shell)
 
+// --- Display (preview only; alpha is ignored in F6 render / STL export) ---
+global_transparency = 0.3; // alpha applied to every part except the focus part (1 = all opaque)
+focus_part = "front_wall";  // stays fully opaque. Options: shell, cradle, legs, pedals, upper, front_wall, none
+function part_alpha(name) = (name == focus_part) ? 1 : global_transparency;
+
 // --- Keyboard ---
 keyboard_width      = 1300; // Clear width the cradle holds the keyboard in
 keyboard_depth      = 300;  // Keyboard depth
@@ -82,6 +87,7 @@ support_width   = 90;  support_height = 24;
 // --- Upper Cabinet (the "box on top") ---
 upper_box_height = 380;
 upper_box_depth  = top_shelf_depth;
+front_wall_height = 650; // Front board height; grows DOWNWARD from the box top (box height unchanged)
 upper_base_z     = side_height + material_thickness; // top of the top shelf
 
 // ==========================================
@@ -104,7 +110,7 @@ module wheel_groove(x_lo, x_hi) {
 // PIANO SHELL (outer cabinet) — side panels grooved for the wheels
 // ==========================================
 module piano_shell() {
-    color("SaddleBrown") {
+    color("SaddleBrown", part_alpha("shell")) {
         difference() {
             union() {
                 translate([0, 0, 0])
@@ -130,7 +136,7 @@ module piano_shell() {
 // KEYBOARD CRADLE (inner holder) — walls grooved for the wheels
 // ==========================================
 module keyboard_cradle() {
-    color("Sienna") {
+    color("Sienna", part_alpha("cradle")) {
         difference() {
             union() {
                 translate([cradle_xL, 0, 0])
@@ -171,7 +177,7 @@ module side_leg(slot_x) {
 
     // Flat leg panel (same shape as the cradle wall, raised off the floor),
     // with a hole through it where the wheel's axle/body passes.
-    color("Peru")
+    color("Peru", part_alpha("legs"))
     difference() {
         translate([lx, ly, floor_gap])
             cube([leg_thick, leg_length, side_height - floor_gap]);
@@ -183,7 +189,7 @@ module side_leg(slot_x) {
     // in the grooves cut into the cradle wall and the shell panel.
     translate([wheel_cx, wheel_y, leg_wheel_dia / 2])
         rotate([0, 90, 0])
-            color("DimGray")
+            color("DimGray", part_alpha("legs"))
                 cylinder(h = leg_wheel_width, r = leg_wheel_dia / 2, center = true, $fn = 32);
 }
 
@@ -195,7 +201,7 @@ module pedal_unit() {
     box_y     = total_depth - pedal_box_depth - pedal_setback;
     box_front = box_y + pedal_box_depth;
 
-    color("SaddleBrown") {
+    color("SaddleBrown", part_alpha("pedals")) {
         translate([box_x, box_y, 0])
             cube([pedal_box_width, pedal_box_depth, pedal_box_height]);
         translate([(total_width - support_width) / 2, 0, 0])
@@ -207,7 +213,7 @@ module pedal_unit() {
         px = box_x + spacing * (i + 0.5) - pedal_width / 2;
         translate([px, box_front, pedal_z])
             rotate([-pedal_angle, 0, 0])
-                color("Silver")
+                color("Silver", part_alpha("pedals"))
                     cube([pedal_width, pedal_length, pedal_thickness]);
     }
 }
@@ -216,14 +222,37 @@ module pedal_unit() {
 // UPPER CABINET ("the box on top")
 // ==========================================
 module upper_cabinet() {
-    color("SaddleBrown") {
+    // Sides + top lid (ghosted with the rest of the cabinet).
+    color("SaddleBrown", part_alpha("upper")) {
         translate([0, 0, upper_base_z])
             cube([material_thickness, upper_box_depth, upper_box_height]);
         translate([total_width - material_thickness, 0, upper_base_z])
             cube([material_thickness, upper_box_depth, upper_box_height]);
-        translate([material_thickness, upper_box_depth - material_thickness, upper_base_z])
-            cube([total_width - 2 * material_thickness, material_thickness, upper_box_height]);
         translate([0, 0, upper_base_z + upper_box_height])
             cube([total_width, upper_box_depth, material_thickness]);
+    }
+    // Front board / tabletop (the part we're working on). Stepped in width:
+    //   * full-width section  -> spans the whole interior, rests across the legs
+    //   * narrow section      -> keyboard width only, lands straight on the keys
+    //     (excludes shell + leg + cradle, so it doesn't cover the wooden sides)
+    full_part_depth   = (upper_base_z + upper_box_height) - side_height; // rests on the legs
+    narrow_part_depth = front_wall_height - full_part_depth;             // covers the keys
+
+    color("SaddleBrown", part_alpha("front_wall")) {
+        if (piano_mode) {
+            // Vertical front wall (closed): full-width on top, narrow below over the keys.
+            fw_y = upper_box_depth - material_thickness;
+            translate([material_thickness, fw_y, side_height])
+                cube([total_width - 2 * material_thickness, material_thickness, full_part_depth]);
+            translate([kb_xL, fw_y, side_height - narrow_part_depth])
+                cube([keyboard_width, material_thickness, narrow_part_depth]);
+        } else {
+            // Table mode: laid flat on top of the extended legs / keys (z = keys top).
+            // Narrow section sits on the keys; full-width section rests across the legs.
+            translate([kb_xL, total_depth - narrow_part_depth, side_height])
+                cube([keyboard_width, narrow_part_depth, material_thickness]);
+            translate([material_thickness, total_depth, side_height])
+                cube([total_width - 2 * material_thickness, full_part_depth, material_thickness]);
+        }
     }
 }
