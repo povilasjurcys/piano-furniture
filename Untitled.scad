@@ -1,122 +1,200 @@
 // ==========================================
-// PARAMETRIC PIANO SHELL CONFIGURATION
-// Change these variables to fit your keyboard!
+// PARAMETRIC PIANO WITH KEYBOARD CRADLE + PULL-OUT LEGS
+//
+// Layers across the width (left to right):
+//   piano shell | leg slot | cradle wall | KEYBOARD | cradle wall | leg slot | piano shell
+//
+//   * piano shell    : the outer cabinet (simple side panels)
+//   * keyboard cradle: inner box that holds the keyboard; its side walls
+//                      top out at the keyboard top (730mm)
+//   * pull-out legs  : one per side, flat panels (same shape as the cradle
+//                      wall) that slide out the front. Each is raised off the
+//                      floor and stands on one caster that is WIDER than the
+//                      leg, so the neighbouring walls (cradle + shell) have
+//                      grooves for the wheel to pass through as it slides.
+//                      A future tabletop will rest across the two legs.
+// All dimensions in millimeters (mm).
 // ==========================================
 
-// All dimensions are in millimeters (mm)
-keyboard_width  = 1300; // Interior width needed for keyboard
-keyboard_depth  = 300;  // Interior depth needed for keyboard
-keyboard_height = 200;  // Height of the keyboard unit
-keyboard_top_height = 730; // Playing-surface height: top of the keyboard above the floor
+// --- Keyboard ---
+keyboard_width      = 1300; // Clear width the cradle holds the keyboard in
+keyboard_depth      = 300;  // Keyboard depth
+keyboard_height     = 200;  // Height of the keyboard unit
+keyboard_top_height = 730;  // Playing-surface height: top of the keyboard above the floor
 
-material_thickness = 18; // e.g., 18mm plywood or MDF
+material_thickness  = 18; // e.g., 18mm plywood or MDF
 
 // Floor to bottom of keyboard shelf, derived so the keyboard TOP lands at keyboard_top_height.
-stand_height       = keyboard_top_height - material_thickness - keyboard_height;
-back_panel_height  = stand_height + material_thickness; // Full back wall: floor to keyboard shelf
+stand_height        = keyboard_top_height - material_thickness - keyboard_height;
 
-// Bottom box (cabinet) depth — front-to-back.
-box_depth = 650; // 65 cm
+box_depth = 650; // Cabinet depth, front-to-back
 
-// Total Calculated Dimensions (defined before anything that depends on them)
-total_width = keyboard_width + (2 * material_thickness);
+// --- Keyboard cradle (inner keyboard holder) ---
+cradle_wall = 18; // Cradle side-wall thickness
+
+// --- Pull-out legs (one per side) — flat panels; a future tabletop rests across them ---
+leg_thick        = 18;  // Flat leg panel thickness (matches the cradle wall)
+leg_side_clear   = 2;   // Clearance between the leg and each slot wall (snug sliding fit)
+leg_inside       = 50;  // How much stays inside the slot when deployed (steadies it)
+leg_wheel_dia    = 56;  // Caster diameter (touches the floor)
+leg_wheel_width  = 44;  // Caster width — WIDER than the leg+slot, so the walls are grooved
+wheel_from_front = 150; // Caster position from the leg's outboard (front) end
+groove_margin    = 3;   // Extra clearance around the wheel in the wall grooves
+
+leg_slot_width   = leg_thick + 2 * leg_side_clear; // snug slot around the leg
+
+// --- Total Calculated Dimensions ---
+total_width = keyboard_width + 2 * (material_thickness + leg_slot_width + cradle_wall);
 total_depth = box_depth;
+top_shelf_depth = total_depth - keyboard_depth;
+side_height = stand_height + keyboard_height + material_thickness; // top of side panels (= keyboard_top_height)
 
-top_shelf_depth    = total_depth - keyboard_depth; // Lid + upper box reach back to the keys
+leg_length = total_depth;                 // same depth as the cradle wall ("same shape")
+leg_deploy = leg_length - leg_inside;     // almost all the way out by default
+groove_top = leg_wheel_dia + 6;           // height of the wheel grooves in the walls
 
-// --- Pedal Unit Configuration ---
-pedal_count        = 3;   // 3 = soft / sostenuto / sustain
-pedal_box_width    = 240; // Width of the pedal housing
-pedal_box_depth    = 100; // Depth (front-to-back) of the housing
-pedal_box_height   = 45;  // Height of the housing off the floor
-pedal_setback      = 140; // How far the box is tucked back under the keyboard
-pedal_length       = 120; // How far each pedal sticks out toward player
-pedal_width        = 42;  // Width of a single pedal
-pedal_thickness    = 8;   // Thickness of the pedal plate
-pedal_angle        = 8;   // Downward tilt of the pedals (degrees)
-pedal_z            = 28;  // Height of pedal pivot off the floor
-support_width      = 90;  // Width of the horizontal support board
-support_height     = 24;  // Thickness of the horizontal support board
+// X reference positions
+slot_xL   = material_thickness;        // left leg slot start
+cradle_xL = slot_xL + leg_slot_width;  // left cradle wall start
+kb_xL     = cradle_xL + cradle_wall;   // keyboard left
+kb_xR     = kb_xL + keyboard_width;    // keyboard right = right cradle wall start
+slot_xR   = kb_xR + cradle_wall;       // right leg slot start
+
+wheel_cx_L = slot_xL + leg_slot_width / 2; // left wheel centre (X)
+wheel_cx_R = slot_xR + leg_slot_width / 2; // right wheel centre (X)
+
+// --- Pedal Unit ---
+pedal_count     = 3;
+pedal_box_width = 240; pedal_box_depth = 100; pedal_box_height = 45;
+pedal_setback   = 140; pedal_length = 120; pedal_width = 42; pedal_thickness = 8;
+pedal_angle     = 8;   pedal_z = 28;
+support_width   = 90;  support_height = 24;
 
 // --- Upper Cabinet (the "box on top") ---
-upper_box_height   = 380; // Height of the upper body above the cabinet top
-upper_box_depth    = top_shelf_depth; // Matches the top shelf footprint
-
-// --- Roll-out Table (rolls in/out of the lower cabinet) ---
-table_clearance    = 20; // Gap around the table inside the cabinet
-table_panel        = 18; // Table panel thickness
-table_wheel_dia    = 50; // Caster wheel diameter
-table_caster_height = 78; // Floor to mounting plate (wheel + fork + swivel)
-table_wheel_inset  = 70; // Wheel set-in from the table corners
-table_pull_out     = 400; // 0 = stowed inside; increase to roll it out the front (mm)
+upper_box_height = 380;
+upper_box_depth  = top_shelf_depth;
+upper_base_z     = side_height + material_thickness; // top of the top shelf
 
 // ==========================================
 // RENDERING THE PARTS
 // ==========================================
 
 piano_shell();
+keyboard_cradle();
+pull_out_legs();
 pedal_unit();
 upper_cabinet();
-rolling_table();
 
+// Cutter: a bottom groove channel for the wheel, running the full cabinet depth.
+module wheel_groove(x_lo, x_hi) {
+    translate([x_lo, -1, -1])
+        cube([x_hi - x_lo, total_depth + 2, groove_top + 1]);
+}
+
+// ==========================================
+// PIANO SHELL (outer cabinet) — side panels grooved for the wheels
+// ==========================================
 module piano_shell() {
     color("SaddleBrown") {
-        // 1. Left Side Panel Leg
-        translate([0, 0, 0])
-            cube([material_thickness, total_depth, stand_height + keyboard_height + material_thickness]);
-        
-        // 2. Right Side Panel Leg
-        translate([keyboard_width + material_thickness, 0, 0])
-            cube([material_thickness, total_depth, stand_height + keyboard_height + material_thickness]);
-        
-        // 3. Keyboard Base Shelf (spans the full cabinet depth)
-        translate([material_thickness, material_thickness, stand_height])
-            cube([keyboard_width, total_depth - material_thickness, material_thickness]);
-            
-        // 4. Back Wall (full height: floor up to the keyboard shelf)
+        difference() {
+            union() {
+                translate([0, 0, 0])
+                    cube([material_thickness, total_depth, side_height]);
+                translate([total_width - material_thickness, 0, 0])
+                    cube([material_thickness, total_depth, side_height]);
+            }
+            // Wheel grooves on the inner-bottom edge of each side panel.
+            wheel_groove(wheel_cx_L - leg_wheel_width / 2 - groove_margin, material_thickness);
+            wheel_groove(slot_xR + leg_slot_width, wheel_cx_R + leg_wheel_width / 2 + groove_margin);
+        }
+        // Back wall (full interior width, floor up to the keyboard shelf)
         translate([material_thickness, 0, 0])
-            cube([keyboard_width, material_thickness, back_panel_height]);
-            
-        // 5. Top Lid / Music Stand Shelf
-        translate([0, 0, stand_height + keyboard_height + material_thickness])
+            cube([total_width - 2 * material_thickness, material_thickness, side_height]);
+        // Top lid / music shelf
+        translate([0, 0, side_height])
             cube([total_width, top_shelf_depth, material_thickness]);
     }
-    
-    // Visual aid: Placeholder representation of your digital keyboard.
-    // Kept flush with the front face so its playing position is unchanged.
-    %translate([material_thickness, total_depth - keyboard_depth, stand_height + material_thickness])
+}
+
+// ==========================================
+// KEYBOARD CRADLE (inner holder) — walls grooved for the wheels
+// ==========================================
+module keyboard_cradle() {
+    color("Sienna") {
+        difference() {
+            union() {
+                translate([cradle_xL, 0, 0])
+                    cube([cradle_wall, total_depth, side_height]);
+                translate([kb_xR, 0, 0])
+                    cube([cradle_wall, total_depth, side_height]);
+            }
+            // Wheel grooves on the slot-facing bottom edge of each cradle wall.
+            wheel_groove(cradle_xL, wheel_cx_L + leg_wheel_width / 2 + groove_margin);
+            wheel_groove(wheel_cx_R - leg_wheel_width / 2 - groove_margin, slot_xR);
+        }
+        // Base shelf the keyboard sits on
+        translate([kb_xL, material_thickness, stand_height])
+            cube([keyboard_width, total_depth - material_thickness, material_thickness]);
+    }
+
+    // Keyboard placeholder, resting on the cradle base, flush to the front.
+    %translate([kb_xL, total_depth - keyboard_depth, stand_height + material_thickness])
         color("DimGray", 0.5)
         cube([keyboard_width, keyboard_depth, keyboard_height]);
 }
 
 // ==========================================
+// PULL-OUT LEGS — one per side, flat panels that slide out the front
+// ==========================================
+module pull_out_legs() {
+    side_leg(slot_xL);
+    side_leg(slot_xR);
+}
+
+module side_leg(slot_x) {
+    floor_gap = leg_wheel_dia / 2;                  // panel bottom z = caster centre height
+    lx        = slot_x + leg_side_clear;            // leg centred in the snug slot
+    ly        = leg_deploy;                         // panel back position (Y); 0 = stowed
+    wheel_cx  = slot_x + leg_slot_width / 2;        // caster centre (X)
+    wheel_y   = ly + leg_length - wheel_from_front; // caster near the outboard end
+    hole_top  = leg_wheel_dia + 6;                  // top of the wheel hole in the leg
+
+    // Flat leg panel (same shape as the cradle wall, raised off the floor),
+    // with a hole through it where the wheel's axle/body passes.
+    color("Peru")
+    difference() {
+        translate([lx, ly, floor_gap])
+            cube([leg_thick, leg_length, side_height - floor_gap]);
+        translate([lx - 1, wheel_y - (leg_wheel_dia + 10) / 2, floor_gap - 2])
+            cube([leg_thick + 2, leg_wheel_dia + 10, hole_top - (floor_gap - 2)]);
+    }
+
+    // Single caster — wider than the leg — touching the floor; its sides run
+    // in the grooves cut into the cradle wall and the shell panel.
+    translate([wheel_cx, wheel_y, leg_wheel_dia / 2])
+        rotate([0, 90, 0])
+            color("DimGray")
+                cylinder(h = leg_wheel_width, r = leg_wheel_dia / 2, center = true, $fn = 32);
+}
+
+// ==========================================
 // PEDAL UNIT
-// Floor-standing pedal box, centered in width and
-// tucked under the keyboard, joined to the cabinet
-// by a center support post — like a console e-piano.
 // ==========================================
 module pedal_unit() {
     box_x     = (total_width - pedal_box_width) / 2;
-    // Tucked back under the keyboard so the pedals reach out to the front.
     box_y     = total_depth - pedal_box_depth - pedal_setback;
     box_front = box_y + pedal_box_depth;
 
     color("SaddleBrown") {
-        // 1. Pedal housing resting on the floor
         translate([box_x, box_y, 0])
             cube([pedal_box_width, pedal_box_depth, pedal_box_height]);
-
-        // 2. Horizontal support board tying the pedal box back to the cabinet base.
-        // Runs along the floor from the back of the box all the way to the back wall.
         translate([(total_width - support_width) / 2, 0, 0])
             cube([support_width, box_y, support_height]);
     }
 
-    // 3. Individual pedals projecting forward toward the player.
     spacing = pedal_box_width / pedal_count;
     for (i = [0 : pedal_count - 1]) {
         px = box_x + spacing * (i + 0.5) - pedal_width / 2;
-        // Hinge at the front face of the box and tilt down toward the floor.
         translate([px, box_front, pedal_z])
             rotate([-pedal_angle, 0, 0])
                 color("Silver")
@@ -126,111 +204,16 @@ module pedal_unit() {
 
 // ==========================================
 // UPPER CABINET ("the box on top")
-// The tall upper body above the keyboard, as on an
-// upright piano: two sides, a front board and a top lid.
 // ==========================================
 module upper_cabinet() {
-    base_z = stand_height + keyboard_height + (2 * material_thickness); // top of the top shelf
-
     color("SaddleBrown") {
-        // Left side panel
-        translate([0, 0, base_z])
+        translate([0, 0, upper_base_z])
             cube([material_thickness, upper_box_depth, upper_box_height]);
-
-        // Right side panel
-        translate([total_width - material_thickness, 0, base_z])
+        translate([total_width - material_thickness, 0, upper_base_z])
             cube([material_thickness, upper_box_depth, upper_box_height]);
-
-        // Front panel (the decorative upper board, facing the player)
-        translate([material_thickness, upper_box_depth - material_thickness, base_z])
-            cube([keyboard_width, material_thickness, upper_box_height]);
-
-        // Top lid
-        translate([0, 0, base_z + upper_box_height])
+        translate([material_thickness, upper_box_depth - material_thickness, upper_base_z])
+            cube([total_width - 2 * material_thickness, material_thickness, upper_box_height]);
+        translate([0, 0, upper_base_z + upper_box_height])
             cube([total_width, upper_box_depth, material_thickness]);
-    }
-}
-
-// ==========================================
-// ROLL-OUT TABLE
-// A wheeled box (3 sides + top, open front & bottom)
-// sized to nest in the lower cabinet where the pedals
-// are, and roll out the front like a drawer/desk.
-// Set table_pull_out to slide it in (0) or out (>0).
-// ==========================================
-module rolling_table() {
-    c = table_clearance;
-    t = table_panel;
-    w = keyboard_width - 2 * c;                 // width: fits between the side panels
-    d = box_depth - material_thickness - 2 * c; // depth: fits between back wall and front
-    h = stand_height - c;                       // overall height: top clears the shelf
-    body_bottom = table_caster_height;          // body rides on top of the casters
-
-    // Stowed back-left interior corner, plus pull-out travel toward the front (+Y).
-    ox = material_thickness + c;
-    oy = material_thickness + c + table_pull_out;
-
-    translate([ox, oy, 0]) {
-        color("Peru") {
-            // Back side (faces the back wall)
-            translate([0, 0, body_bottom])
-                cube([w, t, h - body_bottom]);
-            // Left side
-            translate([0, 0, body_bottom])
-                cube([t, d, h - body_bottom]);
-            // Right side
-            translate([w - t, 0, body_bottom])
-                cube([t, d, h - body_bottom]);
-            // Top surface
-            translate([0, 0, h - t])
-                cube([w, d, t]);
-        }
-
-        // Four swivel casters at the bottom corners.
-        wi = table_wheel_inset;
-        for (wx = [wi, w - wi], wy = [wi, d - wi])
-            translate([wx, wy, 0])
-                caster();
-    }
-}
-
-// ==========================================
-// SWIVEL CASTER
-// Wheel + fork + king-pin + mounting plate, built from
-// the floor up to z = table_caster_height (the body sits
-// on the plate). Wheel rolls in Y with a trailing offset.
-// ==========================================
-module caster() {
-    wr  = table_wheel_dia / 2;          // wheel radius
-    wt  = 18;                           // wheel thickness
-    ft  = 5;                            // fork plate thickness
-    off = wr * 0.45;                    // trailing offset behind the swivel axis
-    crown_z = table_caster_height - 18; // top of the fork arms / crown
-    pin_r   = 7;                        // king-pin radius
-    plate   = 56;                       // mounting plate side
-
-    // Rubber wheel — rolls in Y, offset behind the swivel axis.
-    translate([0, -off, wr])
-        rotate([0, 90, 0])
-            color("DimGray")
-                cylinder(h = wt, r = wr, center = true, $fn = 32);
-
-    color("Silver") {
-        // Fork: two side plates straddling the wheel.
-        for (x0 = [-(wt / 2 + ft), wt / 2])
-            translate([x0, -off - wr, wr])
-                cube([ft, 2 * wr, crown_z - wr]);
-
-        // Fork crown connecting the arms.
-        translate([-(wt / 2 + ft), -off - wr, crown_z - ft])
-            cube([wt + 2 * ft, 2 * wr, ft]);
-
-        // Swivel king-pin up to the mounting plate.
-        translate([0, 0, crown_z - ft])
-            cylinder(h = table_caster_height - (crown_z - ft) - ft, r = pin_r, $fn = 20);
-
-        // Mounting plate fixed to the underside of the table.
-        translate([-plate / 2, -plate / 2, table_caster_height - ft])
-            cube([plate, plate, ft]);
     }
 }
