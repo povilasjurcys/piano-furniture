@@ -21,7 +21,7 @@
 //   table      : legs extended out front, board laid flat as a tabletop
 //   in-between : board rotated about the keyboard-top hinge IN PLACE (not slid
 //                forward onto the legs); legs extended
-transformed_as = "in-between"; // piano | table | in-between
+transformed_as = "piano"; // piano | table | in-between
 tabletop_angle = 90;      // in-between: board rotation about the keyboard-top hinge (deg; 0 = upright/piano, 90 = flat like table but NOT moved forward)
 
 is_piano   = (transformed_as == "piano");
@@ -37,9 +37,9 @@ function part_alpha(name) = (focus_part == "all" || name == focus_part) ? 1 : gl
 keyboard_width      = 1325; // Clear width the cradle holds the keyboard in
 keyboard_depth      = 250;  // Keyboard depth
 keyboard_height     = 110;  // Height of the keyboard unit
-keyboard_top_height = 700;  // Playing-surface height: top of the keyboard above the floor
+keyboard_top_height = 730;  // Playing-surface height: top of the keyboard above the floor
 
-material_thickness  = 25; // structural panel thickness (all parts except the ornaments)
+material_thickness  = 25; // structural panel thickness
 
 // Upper-box body height (defined early so the legs' reach can match the tabletop).
 upper_box_height    = 380;
@@ -68,9 +68,13 @@ groove_margin    = 3;   // Extra clearance around the wheel in the wall grooves
 leg_slot_width   = leg_thick + 2 * leg_side_clear; // snug slot around the leg
 
 // --- Total Calculated Dimensions ---
-total_width = keyboard_width + 2 * (material_thickness + leg_slot_width + cradle_wall);
-total_depth = box_depth;
-top_shelf_depth = total_depth - keyboard_depth;
+// Width:  shell | KEYBOARD | shell  (side walls sit flush to the keyboard)
+total_width = keyboard_width + 2 * material_thickness;
+// Depth:  the keyboard protrudes in FRONT of the upper box; the upper box's
+// front wall is the stalviršis. Full (b-foot) depth = keyboard + upper box.
+upper_box_depth = 470;                              // depth of the "box on top" (back portion)
+total_depth     = keyboard_depth + upper_box_depth; // full cabinet depth
+top_shelf_depth = upper_box_depth;                  // (kept for legacy refs)
 
 // Keyboard holder (cradle) hugs the keyboard: front-flush, only as deep as the
 // keyboard + a border, then closed by a back panel that joins the two side walls.
@@ -89,15 +93,16 @@ leg_back_y = (is_piano || is_between)
     : total_depth - leg_inside;   // extended (table only)
 groove_top = leg_wheel_dia + 6;           // height of the wheel grooves in the walls
 
-// X reference positions
-slot_xL   = material_thickness;        // left leg slot start
-cradle_xL = slot_xL + leg_slot_width;  // left cradle wall start
-kb_xL     = cradle_xL + cradle_wall;   // keyboard left
-kb_xR     = kb_xL + keyboard_width;    // keyboard right = right cradle wall start
-slot_xR   = kb_xR + cradle_wall;       // right leg slot start
+// X reference positions (new layout)
+kb_xL = material_thickness;                 // keyboard left (flush to the side wall)
+kb_xR = kb_xL + keyboard_width;             // keyboard right
 
-wheel_cx_L = slot_xL + leg_slot_width / 2; // left wheel centre (X)
-wheel_cx_R = slot_xR + leg_slot_width / 2; // right wheel centre (X)
+// Legacy X refs (only used by the no-longer-drawn cabinet/leg modules)
+slot_xL    = material_thickness;
+cradle_xL  = slot_xL + leg_slot_width;
+slot_xR    = kb_xR + cradle_wall;
+wheel_cx_L = slot_xL + leg_slot_width / 2;
+wheel_cx_R = slot_xR + leg_slot_width / 2;
 
 // --- Pedal Unit ---
 pedal_count     = 3;
@@ -106,28 +111,83 @@ pedal_setback   = 140; pedal_length = 120; pedal_width = 42; pedal_thickness = 8
 pedal_angle     = 8;   pedal_z = 28;
 support_width   = 90;  support_height = 24;
 
-// --- Upper Cabinet (the "box on top") ---  (upper_box_height defined near the top)
-upper_box_depth  = top_shelf_depth;
-front_wall_height = 650; // Front board height; grows DOWNWARD from the box top (box height unchanged)
-upper_base_z     = side_height + material_thickness; // top of the top shelf
-
-// --- Front-panel ornaments + surround frame (stand proud of the front wall) ---
-ornament_thick = 10; // how far the ornaments / frame stand proud of the front wall
-ornament_count = 3;  // number of square panels in a row
-frame_w        = 50; // surround-frame rail width (left / right / bottom — no top)
-orn_gap        = 45; // gap around and between the ornaments
-orn_border     = 28; // raised-frame border width of each square ornament
+// --- Upper box ("box on top") + overall heights ---
+// (upper_box_height defined near the top; upper_box_depth with the dims block)
+upper_box_top    = side_height + upper_box_height;     // top of the upper box (under the lid)
+piano_height     = upper_box_top + material_thickness; // highest point of the piano (lid top)
+back_wall_height = upper_box_top;                       // back wall stops just under the lid
+front_wall_height = 650; // (legacy) old front-board height
+upper_base_z     = side_height + material_thickness;   // (legacy)
 
 // ==========================================
 // RENDERING THE PARTS
 // ==========================================
 
-piano_shell();
-keyboard_cradle();
-pull_out_legs();
-pedal_unit();
-upper_cabinet();
-front_ornaments();
+piano_shell_outer();       // external piano cabinet (shell)
+flip_table_assembly();     // tabletop board + keyboard holder + keyboard
+pedal_unit();              // left floating for now — to be re-homed later
+
+// --- Legacy modules below are no longer drawn (kept for reference) ---
+// piano_shell();
+// keyboard_cradle();
+// pull_out_legs();
+// upper_cabinet();
+
+// ==========================================
+// EXTERNAL PIANO SHELL (the cabinet you see)
+//   * two "b"-profile side panels:
+//       - foot (bottom): full depth, floor up to the keyboard top
+//       - stem (top):    back portion only (behind the stalviršis) = upper box
+//   * back wall: full width, floor up to just under the lid
+//   * top lid:   caps the upper box
+// ==========================================
+module piano_shell_outer() {
+    color("SaddleBrown", part_alpha("shell")) {
+        // --- "b"-profile side panels (left + right) ---
+        for (x = [0, total_width - material_thickness]) {
+            // foot: full depth, floor -> keyboard top
+            translate([x, 0, 0])
+                cube([material_thickness, total_depth, side_height]);
+            // stem: back portion (behind the stalviršis), keyboard top -> upper box top
+            translate([x, 0, side_height])
+                cube([material_thickness, upper_box_depth - front_wall_thick, upper_box_height]);
+        }
+        // --- Back wall (full width): floor -> under the lid ---
+        translate([0, 0, 0])
+            cube([total_width, material_thickness, back_wall_height]);
+        // --- Top lid: caps the upper box footprint ---
+        translate([0, 0, upper_box_top])
+            cube([total_width, upper_box_depth, material_thickness]);
+    }
+}
+
+// ==========================================
+// "T" PIECE (rotated 90°) — stalviršis + keyboard holder  (work in progress)
+//   * stalviršis = vertical FRONT board, full height: its upper part is the
+//     upper box's front wall, its lower part the wall behind the pedals
+//   * keyboard holder = horizontal shelf jutting FORWARD from the board at
+//     playing height; the keyboard rests on it, in front of the board
+// In depth cross-section this is a 90°-rotated capital "T" (⊢).
+// ==========================================
+stalvirsis_y0 = upper_box_depth - front_wall_thick;  // board back face (just behind the upper box front)
+kb_y0         = upper_box_depth;                       // keyboard / holder front area begins here
+
+module flip_table_assembly() {
+    // Stalviršis: vertical front board, floor -> upper box top
+    color("SaddleBrown", part_alpha("front_wall"))
+        translate([kb_xL, stalvirsis_y0, 0])
+            cube([keyboard_width, front_wall_thick, upper_box_top]);
+
+    // Keyboard holder: horizontal shelf jutting forward from the board
+    color("Sienna", part_alpha("cradle"))
+        translate([kb_xL, kb_y0, stand_height])
+            cube([keyboard_width, keyboard_depth, material_thickness]);
+
+    // Keyboard placeholder, resting on the holder (in front of the board)
+    %translate([kb_xL, kb_y0, stand_height + material_thickness])
+        color("DimGray", 0.5)
+        cube([keyboard_width, keyboard_depth, keyboard_height]);
+}
 
 // Cutter: a bottom groove channel for the wheel, running the full cabinet depth.
 module wheel_groove(x_lo, x_hi) {
@@ -276,9 +336,9 @@ module upper_cabinet() {
             cube([material_thickness, upper_box_depth, upper_box_height]);
         translate([total_width - material_thickness, 0, upper_base_z])
             cube([material_thickness, upper_box_depth, upper_box_height]);
-        // Top lid — extended forward to match the ornaments' front face.
+        // Top lid.
         translate([0, 0, upper_base_z + upper_box_height])
-            cube([total_width, upper_box_depth + ornament_thick, material_thickness]);
+            cube([total_width, upper_box_depth, material_thickness]);
     }
     // Front board / tabletop (the part we're working on). Stepped in width:
     //   * full-width section  -> spans the whole interior, rests across the legs
@@ -304,47 +364,6 @@ module upper_cabinet() {
                     cube([total_width - 2 * material_thickness, front_wall_thick, full_part_depth]);
                 translate([kb_xL, fw_y, side_height - narrow_part_depth])
                     cube([keyboard_width, front_wall_thick, narrow_part_depth]);
-            }
-        }
-    }
-}
-
-// ==========================================
-// FRONT-PANEL ORNAMENTS + SURROUND FRAME
-// Raised square frames (molding) on the upper-box front, with a surround
-// frame on the left/right/bottom. Drawn when the board stands up (piano) or is
-// tilting (in-between), where they ride along with the front wall.
-// ==========================================
-module front_ornaments() {
-    if (is_piano || is_between) {
-        face_y = upper_box_depth;                  // front wall's front face
-        pz0 = side_height;                         // bottom of the upper front panel
-        pz1 = side_height + tabletop_full_depth;   // top (box top)
-        px0 = material_thickness;
-        px1 = total_width - material_thickness;
-        pw  = px1 - px0;
-
-        // each square ornament's footprint
-        inner_x0 = px0 + frame_w + orn_gap;
-        inner_x1 = px1 - frame_w - orn_gap;
-        orn_w    = (inner_x1 - inner_x0 - (ornament_count - 1) * orn_gap) / ornament_count;
-        orn_h    = (pz1 - pz0 - frame_w) - 2 * orn_gap;
-        orn_z0   = pz0 + frame_w + orn_gap;
-
-        tabletop_tilt()
-        color("SaddleBrown", part_alpha("front_wall")) {
-            // Surround frame: left, right, bottom rails (no top).
-            translate([px0, face_y, pz0]) cube([pw, ornament_thick, frame_w]);              // bottom
-            translate([px0, face_y, pz0]) cube([frame_w, ornament_thick, pz1 - pz0]);       // left
-            translate([px1 - frame_w, face_y, pz0]) cube([frame_w, ornament_thick, pz1 - pz0]); // right
-
-            // Square ornaments — a raised border around a recessed centre.
-            for (i = [0 : ornament_count - 1]) {
-                ox = inner_x0 + i * (orn_w + orn_gap);
-                translate([ox, face_y, orn_z0]) cube([orn_w, ornament_thick, orn_border]);              // bottom
-                translate([ox, face_y, orn_z0 + orn_h - orn_border]) cube([orn_w, ornament_thick, orn_border]); // top
-                translate([ox, face_y, orn_z0]) cube([orn_border, ornament_thick, orn_h]);              // left
-                translate([ox + orn_w - orn_border, face_y, orn_z0]) cube([orn_border, ornament_thick, orn_h]); // right
             }
         }
     }
@@ -381,7 +400,7 @@ parts = [
     ["Cradle base shelf",              1,  keyboard_width,                       holder_depth - material_thickness,       material_thickness, "horizontal",                   ""],
     ["Leg panel",                      2,  leg_length,                           leg_top_z - leg_wheel_dia / 2,           leg_thick,          "raised off floor; wheel cut",  leg_notch],
     ["Upper cabinet side",             2,  upper_box_depth,                      upper_box_height,                        material_thickness, "",                             ""],
-    ["Upper cabinet top lid",          1,  total_width,                          upper_box_depth + ornament_thick,        material_thickness, "horizontal",                   ""],
+    ["Upper cabinet top lid",          1,  total_width,                          upper_box_depth,                         material_thickness, "horizontal",                   ""],
     ["Tabletop full-width section",    1,  total_width - 2 * material_thickness,  tabletop_full_depth,                     front_wall_thick,   "rests across the legs",        ""],
     ["Tabletop narrow section",        1,  keyboard_width,                       front_wall_height - tabletop_full_depth, front_wall_thick,   "lands over the keys",          ""],
     ["Pedal box (solid block)",        1,  pedal_box_width,                      pedal_box_depth,                         pedal_box_height,   "block; thick = height",        ""],
