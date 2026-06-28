@@ -21,7 +21,7 @@
 //   table      : legs extended out front, board laid flat as a tabletop
 //   in-between : board rotated about the keyboard-top hinge IN PLACE (not slid
 //                forward onto the legs); legs extended
-transformed_as = "table"; // piano | table | in-between
+transformed_as = "piano"; // piano | table | in-between
 tabletop_angle = 90;      // in-between: board rotation about the keyboard-top hinge (deg; 0 = upright/piano, 90 = flat like table but NOT moved forward)
 
 is_piano   = (transformed_as == "piano");
@@ -30,7 +30,7 @@ is_between = (transformed_as == "in-between");
 
 // --- Display (preview only; alpha is ignored in F6 render / STL export) ---
 global_transparency = 0.3; // alpha applied to every part except the focus part (1 = all opaque)
-focus_part = "tabletop";  // stays fully opaque. Options: all, shell, tabletop, pedals, none
+focus_part = "all";  // stays fully opaque. Options: all, shell, tabletop, pedals, none
                      //   tabletop = front board + keyboard holder (the whole "T" piece)
 function part_alpha(name) = (focus_part == "all" || name == focus_part) ? 1 : global_transparency;
 
@@ -69,12 +69,14 @@ groove_margin    = 3;   // Extra clearance around the wheel in the wall grooves
 leg_slot_width   = leg_thick + 2 * leg_side_clear; // snug slot around the leg
 
 // --- Total Calculated Dimensions ---
-// Width:  shell | KEYBOARD | shell  (side walls sit flush to the keyboard)
-total_width = keyboard_width + 2 * material_thickness;
+// Width:  shell | gap | KEYBOARD | gap | shell
+// (the side gaps leave room for the table support rails beside the keyboard).
+kb_side_gap = 30;
+total_width = keyboard_width + 2 * (material_thickness + kb_side_gap);
 // Depth:  the keyboard protrudes in FRONT of the upper box; the upper box's
-// front wall is the tabletop board. Full (b-foot) depth = keyboard + upper box.
+// front wall is the tabletop board.
 upper_box_depth = 470;                              // depth of the "box on top" (back portion)
-total_depth     = keyboard_depth + upper_box_depth; // full cabinet depth
+total_depth     = keyboard_depth + upper_box_depth; // upper box + keyboard area
 top_shelf_depth = upper_box_depth;                  // (kept for legacy refs)
 
 // Keyboard holder (cradle) hugs the keyboard: front-flush, only as deep as the
@@ -95,7 +97,7 @@ leg_back_y = (is_piano || is_between)
 groove_top = leg_wheel_dia + 6;           // height of the wheel grooves in the walls
 
 // X reference positions (new layout)
-kb_xL = material_thickness;                 // keyboard left (flush to the side wall)
+kb_xL = material_thickness + kb_side_gap;    // keyboard left
 kb_xR = kb_xL + keyboard_width;             // keyboard right
 
 // Legacy X refs (only used by the no-longer-drawn cabinet/leg modules)
@@ -145,25 +147,39 @@ pedal_unit();              // left floating for now — to be re-homed later
 //     rests on it, level with the shell-side tops
 // ==========================================
 module piano_shell_outer() {
-    color("SaddleBrown", part_alpha("shell")) {
-        // --- "b"-profile side panels (left + right) ---
-        for (x = [0, total_width - material_thickness]) {
-            // foot: full depth, floor -> keyboard top
-            translate([x, 0, 0])
-                cube([material_thickness, total_depth, side_height]);
-            // stem: back portion (behind the tabletop board), keyboard top -> upper box top
-            translate([x, 0, side_height])
-                cube([material_thickness, upper_box_depth - front_wall_thick, upper_box_height]);
+    color("SaddleBrown", part_alpha("shell"))
+    difference() {
+        union() {
+            // --- "b"-profile side panels (left + right) ---
+            for (x = [0, total_width - material_thickness]) {
+                // foot: floor -> keyboard top, extended forward to support the flat table
+                translate([x, 0, 0])
+                    cube([material_thickness, foot_front, side_height]);
+                // stem (upper box): back portion behind the tabletop board
+                translate([x, 0, side_height])
+                    cube([material_thickness, upper_box_depth - front_wall_thick, upper_box_height]);
+            }
+            // --- Back wall (full width): floor -> under the lid ---
+            translate([0, 0, 0])
+                cube([total_width, material_thickness, back_wall_height]);
+            // --- Top lid: caps the upper box footprint ---
+            translate([0, 0, upper_box_top])
+                cube([total_width, upper_box_depth, material_thickness]);
+            // --- Fixed upper front panel: fills above the capped tabletop board ---
+            translate([material_thickness, tabletop_y0, tabletop_top])
+                cube([total_width - 2 * material_thickness, front_wall_thick, upper_box_top - tabletop_top]);
+            // --- Rear support ledge (top at the flat-tabletop underside) ---
+            translate([material_thickness, material_thickness, table_underside_z - material_thickness])
+                cube([total_width - 2 * material_thickness, support_board_depth, material_thickness]);
+            // --- Side support rails (in the gaps, ahead of the upright board) ---
+            for (x = [material_thickness, total_width - material_thickness - kb_side_gap])
+                translate([x, tabletop_front_face, table_underside_z - material_thickness])
+                    cube([kb_side_gap, foot_front - tabletop_front_face, material_thickness]);
         }
-        // --- Back wall (full width): floor -> under the lid ---
-        translate([0, 0, 0])
-            cube([total_width, material_thickness, back_wall_height]);
-        // --- Top lid: caps the upper box footprint ---
-        translate([0, 0, upper_box_top])
-            cube([total_width, upper_box_depth, material_thickness]);
-        // --- Rear support ledge (top flush with the shell-side tops) ---
-        translate([kb_xL, material_thickness, side_height - material_thickness])
-            cube([keyboard_width, support_board_depth, material_thickness]);
+        // --- Pivot-and-slide slots through each side panel ---
+        for (x = [-1, total_width - material_thickness - 1])
+            translate([x, tee_pivot_y - back_clearance - pin_dia/2, tee_pivot_z - (pin_dia + 4)/2])
+                cube([material_thickness + 2, back_clearance + pin_dia, pin_dia + 4]);
     }
 }
 
@@ -178,21 +194,30 @@ module piano_shell_outer() {
 tabletop_y0 = upper_box_depth - front_wall_thick;  // board back face (just behind the upper box front)
 kb_y0         = upper_box_depth;                       // keyboard / holder front area begins here
 
-// The flip pivot: an X-parallel axis on the tabletop board. Its height is the shell
-// side top (730mm) so that, flipped flat, the tabletop lands level with the
-// shell sides and lies neatly on them.
-tee_pivot_y = upper_box_depth;   // tabletop board front face
-tee_pivot_z = side_height;       // shell side top (= 73cm)
+// The flip pivot: an X-parallel axis near the rotating assembly's centre of mass
+// (between the heavy tabletop board behind and the keyboard in front) so the flip
+// is balanced. Its height is chosen so both surfaces land at 73cm.
+tee_pivot_y = 535;   // ~combined CoM (board ~470, keyboard ~595) — balanced
+tee_pivot_z = 640;   // so the flat tabletop top lands at keyboard_top_height (730)
 
 // Tabletop board bottom is trimmed so that, when laid flat in table mode, its back
 // end stops back_clearance short of the back wall's inner face (instead of
 // piercing it). Back end (flat) = pivot_y - (pivot_z - z0); solve for z0.
 back_clearance = 50;             // gap kept to the back wall when flat (in-between mode)
 tabletop_z0  = tee_pivot_z - (tee_pivot_y - (material_thickness + back_clearance));
-
-// Rear support ledge depth = the clearance gap it fills; the table-mode slide
-// equals it, so the flipped tabletop ends flush to the back wall, on the ledge.
 support_board_depth = back_clearance;
+
+// Flat (table-mode) levels and reach, derived from the pivot:
+tabletop_top        = 915;                                            // capped board top (THE knob: more = deeper table + bigger overhang); 915 -> 4cm overhang
+tabletop_front_face = upper_box_depth;                                 // board front face Y (470)
+table_underside_z   = tee_pivot_z + tee_pivot_y - tabletop_front_face; // supports' top (705); table top = +25 = 730
+table_front_y       = tee_pivot_y + (tabletop_top - tee_pivot_z);      // flat tabletop's front reach (rotation only)
+foot_front          = table_front_y - back_clearance;                 // deployed (slid) front; foot reaches here
+
+// Pivot-and-slide hardware: an axle stub on each side rides in a slot in the side
+// panel — rotate in place, then slide back by back_clearance onto the supports.
+pin_dia = 16;
+pin_len = material_thickness + kb_side_gap;   // through the side panel + the side gap
 
 // Both table and in-between lay the rigid "T" flat (rotate 90° about the pivot).
 // table mode ALSO slides the tabletop back by back_clearance so it comes to rest
@@ -209,15 +234,35 @@ module tee_flip() {
 
 module flip_table_assembly() {
     tee_flip() {
-        // Tabletop board: vertical front board, tabletop_z0 -> upper box top
+        // Tabletop board: vertical front board (full interior width), z0 -> capped top
         color("SaddleBrown", part_alpha("tabletop"))
-            translate([kb_xL, tabletop_y0, tabletop_z0])
-                cube([keyboard_width, front_wall_thick, upper_box_top - tabletop_z0]);
+            translate([material_thickness, tabletop_y0, tabletop_z0])
+                cube([total_width - 2 * material_thickness, front_wall_thick, tabletop_top - tabletop_z0]);
 
-        // Keyboard holder: horizontal shelf jutting forward from the board
-        color("Sienna", part_alpha("tabletop"))
-            translate([kb_xL, kb_y0, stand_height])
-                cube([keyboard_width, keyboard_depth, material_thickness]);
+        // Keyboard holder = a solid CONSOLE BLOCK. The keyboard sits on top; the
+        // pivot axle is mounted in its side cheeks (so the axle isn't floating).
+        block_bot = stand_height - 95;            // console reaches below the keys
+        color("Sienna", part_alpha("tabletop")) {
+            // console under the keyboard
+            translate([kb_xL, kb_y0, block_bot])
+                cube([keyboard_width, keyboard_depth, (stand_height + material_thickness) - block_bot]);
+            // side cheeks (in the gaps) rising to carry the axle
+            for (gx = [material_thickness, total_width - material_thickness - kb_side_gap])
+                translate([gx, tee_pivot_y - 35, block_bot])
+                    cube([kb_side_gap, 70, (tee_pivot_z + 22) - block_bot]);
+        }
+
+        // Tablet / book groove: a lip behind the keys; a tablet stands against the board
+        color("Peru", part_alpha("tabletop"))
+            translate([kb_xL, upper_box_depth + 22, side_height])
+                cube([keyboard_width, material_thickness, 45]);
+
+        // Pivot axle stubs — mounted in the cheeks, ride in the side slots
+        color("Silver", part_alpha("tabletop"))
+        for (x0 = [0, total_width - pin_len])
+            translate([x0, tee_pivot_y, tee_pivot_z])
+                rotate([0, 90, 0])
+                    cylinder(h = pin_len, r = pin_dia / 2, $fn = 24);
 
         // Keyboard placeholder, resting on the holder (in front of the board).
         // Hidden entirely unless nothing is being focused.
