@@ -16,19 +16,28 @@
 // All dimensions in millimeters (mm).
 // ==========================================
 
-// --- Mode ---
-piano_mode = true; // false = table (legs extended out front); true = piano (legs tucked inside the shell)
+// --- Transformation state ---
+//   piano      : legs tucked inside the shell, front wall standing vertical (closed)
+//   table      : legs extended out front, board laid flat as a tabletop
+//   in-between : board rotated about the keyboard-top hinge IN PLACE (not slid
+//                forward onto the legs); legs extended
+transformed_as = "in-between"; // piano | table | in-between
+tabletop_angle = 90;      // in-between: board rotation about the keyboard-top hinge (deg; 0 = upright/piano, 90 = flat like table but NOT moved forward)
+
+is_piano   = (transformed_as == "piano");
+is_table   = (transformed_as == "table");
+is_between = (transformed_as == "in-between");
 
 // --- Display (preview only; alpha is ignored in F6 render / STL export) ---
 global_transparency = 0.3; // alpha applied to every part except the focus part (1 = all opaque)
 focus_part = "all";  // stays fully opaque. Options: all, shell, cradle, legs, pedals, upper, front_wall, none
 function part_alpha(name) = (focus_part == "all" || name == focus_part) ? 1 : global_transparency;
 
-// --- Keyboard ---
-keyboard_width      = 1300; // Clear width the cradle holds the keyboard in
-keyboard_depth      = 300;  // Keyboard depth
-keyboard_height     = 200;  // Height of the keyboard unit
-keyboard_top_height = 730;  // Playing-surface height: top of the keyboard above the floor
+// --- Keyboard (Casio CDP-S360) ---
+keyboard_width      = 1325; // Clear width the cradle holds the keyboard in
+keyboard_depth      = 250;  // Keyboard depth
+keyboard_height     = 110;  // Height of the keyboard unit
+keyboard_top_height = 700;  // Playing-surface height: top of the keyboard above the floor
 
 material_thickness  = 25; // structural panel thickness (all parts except the ornaments)
 
@@ -72,11 +81,12 @@ leg_top_z   = side_height - front_wall_thick; // legs shortened by the tabletop 
 
 leg_length = leg_reach + leg_inside;      // sized so the tip reaches leg_reach beyond the front face
 // Leg back position (Y) by mode:
-//   table  -> extended: leg_inside stays inside, tip reaches leg_reach beyond the front face
-//   piano  -> retracted: front edge flush with the front face (legs tucked into the side slots)
-leg_back_y = piano_mode
-    ? total_depth - leg_length
-    : total_depth - leg_inside;
+//   table      -> extended: leg_inside stays inside, tip reaches leg_reach beyond the front face
+//   piano      -> retracted: front edge flush with the front face (legs tucked into the side slots)
+//   in-between -> legs stay tucked exactly as in piano mode (only the board rotates)
+leg_back_y = (is_piano || is_between)
+    ? total_depth - leg_length    // tucked inside the shell
+    : total_depth - leg_inside;   // extended (table only)
 groove_top = leg_wheel_dia + 6;           // height of the wheel grooves in the walls
 
 // X reference positions
@@ -243,6 +253,20 @@ module pedal_unit() {
 }
 
 // ==========================================
+// TABLETOP TILT — hinge where the board meets the keyboard top
+// X-parallel axis at (y = upper_box_depth, z = side_height).
+// Only the in-between state tilts; piano keeps the board vertical (angle 0).
+// +tabletop_angle tips the board's TOP toward the front (toward table mode).
+// ==========================================
+module tabletop_tilt() {
+    a = is_between ? -tabletop_angle : 0; // -ve so +angle = top forward (+Y)
+    translate([0, upper_box_depth, side_height])
+        rotate([a, 0, 0])
+            translate([0, -upper_box_depth, -side_height])
+                children();
+}
+
+// ==========================================
 // UPPER CABINET ("the box on top")
 // ==========================================
 module upper_cabinet() {
@@ -264,20 +288,23 @@ module upper_cabinet() {
     narrow_part_depth = front_wall_height - full_part_depth;             // covers the keys
 
     color("SaddleBrown", part_alpha("front_wall")) {
-        if (piano_mode) {
-            // Vertical front wall (closed): full-width on top, narrow below over the keys.
-            fw_y = upper_box_depth - front_wall_thick;
-            translate([material_thickness, fw_y, side_height])
-                cube([total_width - 2 * material_thickness, front_wall_thick, full_part_depth]);
-            translate([kb_xL, fw_y, side_height - narrow_part_depth])
-                cube([keyboard_width, front_wall_thick, narrow_part_depth]);
-        } else {
-            // Table mode: laid flat on top of the extended legs / keys (z = keys top).
+        if (is_table) {
+            // Table: laid flat on top of the extended legs / keys (z = keys top).
             // Narrow section sits on the keys; full-width section rests across the legs.
             translate([kb_xL, total_depth - narrow_part_depth, leg_top_z])
                 cube([keyboard_width, narrow_part_depth, front_wall_thick]);
             translate([material_thickness, total_depth, leg_top_z])
                 cube([total_width - 2 * material_thickness, full_part_depth, front_wall_thick]);
+        } else {
+            // Piano (vertical) or in-between (vertical board tilted about the
+            // keyboard-top hinge): full-width on top, narrow below over the keys.
+            fw_y = upper_box_depth - front_wall_thick;
+            tabletop_tilt() {
+                translate([material_thickness, fw_y, side_height])
+                    cube([total_width - 2 * material_thickness, front_wall_thick, full_part_depth]);
+                translate([kb_xL, fw_y, side_height - narrow_part_depth])
+                    cube([keyboard_width, front_wall_thick, narrow_part_depth]);
+            }
         }
     }
 }
@@ -285,11 +312,11 @@ module upper_cabinet() {
 // ==========================================
 // FRONT-PANEL ORNAMENTS + SURROUND FRAME
 // Raised square frames (molding) on the upper-box front, with a surround
-// frame on the left/right/bottom. Only meaningful in piano mode, where the
-// front wall stands vertical.
+// frame on the left/right/bottom. Drawn when the board stands up (piano) or is
+// tilting (in-between), where they ride along with the front wall.
 // ==========================================
 module front_ornaments() {
-    if (piano_mode) {
+    if (is_piano || is_between) {
         face_y = upper_box_depth;                  // front wall's front face
         pz0 = side_height;                         // bottom of the upper front panel
         pz1 = side_height + tabletop_full_depth;   // top (box top)
@@ -304,6 +331,7 @@ module front_ornaments() {
         orn_h    = (pz1 - pz0 - frame_w) - 2 * orn_gap;
         orn_z0   = pz0 + frame_w + orn_gap;
 
+        tabletop_tilt()
         color("SaddleBrown", part_alpha("front_wall")) {
             // Surround frame: left, right, bottom rails (no top).
             translate([px0, face_y, pz0]) cube([pw, ornament_thick, frame_w]);              // bottom
@@ -321,3 +349,45 @@ module front_ornaments() {
         }
     }
 }
+
+// ==========================================
+// PARTS SCHEDULE (2D cut-sheet data)  — single source of truth for parts_sheet.py
+// Run:  openscad -D emit_parts=true -o parts.echo piano.scad   (parts_sheet.py does this)
+// Each dimension references the model variables above, so the cut sheet stays
+// in sync automatically. To add a part, append one row to `parts`.
+//
+// Record per panel (pipe-delimited):
+//   PART|name|qty|w|h|thick|notes|notches
+//     w,h,thick : flat-panel face dimensions as cut (mm)
+//     notches   : through-cutouts, "x,y,w,h;..." in panel-local mm
+//                 (origin bottom-left of the face). Empty if none.
+//   Grooves/dados that don't pass through the panel are left as a text note,
+//   not a notch, since they don't change the cut outline.
+// ==========================================
+emit_parts = false;
+
+// Leg wheel through-cutout, in the leg-panel face (length x height), origin bottom-left.
+leg_notch = str(leg_length - wheel_from_front - (leg_wheel_dia + 10) / 2, ",",
+                0, ",",
+                leg_wheel_dia + 10, ",",
+                (leg_wheel_dia + 6) - (leg_wheel_dia / 2));
+
+parts = [
+    //  name                          qty  w                                     h                                        thick               notes                          notches
+    ["Shell side panel",               2,  total_depth,                          side_height,                             material_thickness, "bottom dado for wheel",        ""],
+    ["Top lid / music shelf",          1,  total_width,                          top_shelf_depth,                         material_thickness, "horizontal",                   ""],
+    ["Cradle side wall",               2,  holder_depth,                         side_height,                             cradle_wall,        "bottom dado for wheel",        ""],
+    ["Cradle back panel",              1,  keyboard_width,                       side_height,                             material_thickness, "",                             ""],
+    ["Cradle base shelf",              1,  keyboard_width,                       holder_depth - material_thickness,       material_thickness, "horizontal",                   ""],
+    ["Leg panel",                      2,  leg_length,                           leg_top_z - leg_wheel_dia / 2,           leg_thick,          "raised off floor; wheel cut",  leg_notch],
+    ["Upper cabinet side",             2,  upper_box_depth,                      upper_box_height,                        material_thickness, "",                             ""],
+    ["Upper cabinet top lid",          1,  total_width,                          upper_box_depth + ornament_thick,        material_thickness, "horizontal",                   ""],
+    ["Tabletop full-width section",    1,  total_width - 2 * material_thickness,  tabletop_full_depth,                     front_wall_thick,   "rests across the legs",        ""],
+    ["Tabletop narrow section",        1,  keyboard_width,                       front_wall_height - tabletop_full_depth, front_wall_thick,   "lands over the keys",          ""],
+    ["Pedal box (solid block)",        1,  pedal_box_width,                      pedal_box_depth,                         pedal_box_height,   "block; thick = height",        ""],
+];
+
+if (emit_parts)
+    for (i = [0 : len(parts) - 1])
+        echo(str("PART|", parts[i][0], "|", parts[i][1], "|", parts[i][2], "|",
+                 parts[i][3], "|", parts[i][4], "|", parts[i][5], "|", parts[i][6]));
