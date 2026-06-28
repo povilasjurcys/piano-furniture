@@ -21,7 +21,7 @@
 //   table      : legs extended out front, board laid flat as a tabletop
 //   in-between : board rotated about the keyboard-top hinge IN PLACE (not slid
 //                forward onto the legs); legs extended
-transformed_as = "piano"; // piano | table | in-between
+transformed_as = "table"; // piano | table | in-between
 tabletop_angle = 90;      // in-between: board rotation about the keyboard-top hinge (deg; 0 = upright/piano, 90 = flat like table but NOT moved forward)
 
 is_piano   = (transformed_as == "piano");
@@ -43,7 +43,7 @@ keyboard_top_height = 730;  // Playing-surface height: top of the keyboard above
 material_thickness  = 25; // structural panel thickness
 
 // Upper-box body height (defined early so the legs' reach can match the tabletop).
-upper_box_height    = 380;
+upper_box_height    = 495; // sized so the piano stands 1250mm (full upright); extra height is the fixed top panel, not the flip board
 tabletop_full_depth = upper_box_height + material_thickness; // full-width tabletop section that rests on the legs
 front_wall_thick    = 25; // Front wall / fixed-panel thickness
 book_holder_thick   = 100; // thick (but short) book/tablet holder behind the keys; houses the axle
