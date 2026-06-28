@@ -141,6 +141,8 @@ pedal_unit();              // left floating for now — to be re-homed later
 //       - stem (top):    back portion only (behind the tabletop board) = upper box
 //   * back wall: full width, floor up to just under the lid
 //   * top lid:   caps the upper box
+//   * rear support ledge: the deployed (table-mode) tabletop slides back and
+//     rests on it, level with the shell-side tops
 // ==========================================
 module piano_shell_outer() {
     color("SaddleBrown", part_alpha("shell")) {
@@ -159,6 +161,9 @@ module piano_shell_outer() {
         // --- Top lid: caps the upper box footprint ---
         translate([0, 0, upper_box_top])
             cube([total_width, upper_box_depth, material_thickness]);
+        // --- Rear support ledge (top flush with the shell-side tops) ---
+        translate([kb_xL, material_thickness, side_height - material_thickness])
+            cube([keyboard_width, support_board_depth, material_thickness]);
     }
 }
 
@@ -182,18 +187,24 @@ tee_pivot_z = side_height;       // shell side top (= 73cm)
 // Tabletop board bottom is trimmed so that, when laid flat in table mode, its back
 // end stops back_clearance short of the back wall's inner face (instead of
 // piercing it). Back end (flat) = pivot_y - (pivot_z - z0); solve for z0.
-back_clearance = 50;             // gap kept to the back wall when flat (table mode)
+back_clearance = 50;             // gap kept to the back wall when flat (in-between mode)
 tabletop_z0  = tee_pivot_z - (tee_pivot_y - (material_thickness + back_clearance));
 
-// In table mode the whole rigid "T" rotates 90° about the junction, so the
-// vertical tabletop board lies down flat (becomes the tabletop) and the keyboard
-// holder swings down vertical. Piano mode = no rotation.
+// Rear support ledge depth = the clearance gap it fills; the table-mode slide
+// equals it, so the flipped tabletop ends flush to the back wall, on the ledge.
+support_board_depth = back_clearance;
+
+// Both table and in-between lay the rigid "T" flat (rotate 90° about the pivot).
+// table mode ALSO slides the tabletop back by back_clearance so it comes to rest
+// on the rear support ledge; in-between stays put. Piano mode = upright.
 module tee_flip() {
-    a = is_table ? -90 : 0;
-    translate([0, tee_pivot_y, tee_pivot_z])
-        rotate([a, 0, 0])
-            translate([0, -tee_pivot_y, -tee_pivot_z])
-                children();
+    a  = (is_table || is_between) ? -90 : 0;
+    dy = is_table ? -back_clearance : 0;
+    translate([0, dy, 0])
+        translate([0, tee_pivot_y, tee_pivot_z])
+            rotate([a, 0, 0])
+                translate([0, -tee_pivot_y, -tee_pivot_z])
+                    children();
 }
 
 module flip_table_assembly() {
