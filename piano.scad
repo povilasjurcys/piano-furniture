@@ -21,7 +21,7 @@
 //   table      : legs extended out front, board laid flat as a tabletop
 //   in-between : board rotated about the keyboard-top hinge IN PLACE (not slid
 //                forward onto the legs); legs extended
-transformed_as = "piano"; // piano | table | in-between
+transformed_as = "table"; // piano | table | in-between
 tabletop_angle = 90;      // in-between: board rotation about the keyboard-top hinge (deg; 0 = upright/piano, 90 = flat like table but NOT moved forward)
 
 is_piano   = (transformed_as == "piano");
@@ -30,7 +30,8 @@ is_between = (transformed_as == "in-between");
 
 // --- Display (preview only; alpha is ignored in F6 render / STL export) ---
 global_transparency = 0.3; // alpha applied to every part except the focus part (1 = all opaque)
-focus_part = "all";  // stays fully opaque. Options: all, shell, cradle, legs, pedals, upper, front_wall, none
+focus_part = "tabletop";  // stays fully opaque. Options: all, shell, tabletop, pedals, none
+                     //   tabletop = stalviršis board + keyboard holder (the whole "T" piece)
 function part_alpha(name) = (focus_part == "all" || name == focus_part) ? 1 : global_transparency;
 
 // --- Keyboard (Casio CDP-S360) ---
@@ -172,21 +173,40 @@ module piano_shell_outer() {
 stalvirsis_y0 = upper_box_depth - front_wall_thick;  // board back face (just behind the upper box front)
 kb_y0         = upper_box_depth;                       // keyboard / holder front area begins here
 
+// The flip pivot: the stalviršis/holder junction, an X-parallel axis.
+tee_pivot_y = upper_box_depth;   // = kb_y0 (stalviršis front face / holder back)
+tee_pivot_z = stand_height;      // holder bottom
+
+// In table mode the whole rigid "T" rotates 90° about the junction, so the
+// vertical stalviršis lies down flat (becomes the tabletop) and the keyboard
+// holder swings down vertical. Piano mode = no rotation.
+module tee_flip() {
+    a = is_table ? -90 : 0;
+    translate([0, tee_pivot_y, tee_pivot_z])
+        rotate([a, 0, 0])
+            translate([0, -tee_pivot_y, -tee_pivot_z])
+                children();
+}
+
 module flip_table_assembly() {
-    // Stalviršis: vertical front board, floor -> upper box top
-    color("SaddleBrown", part_alpha("front_wall"))
-        translate([kb_xL, stalvirsis_y0, 0])
-            cube([keyboard_width, front_wall_thick, upper_box_top]);
+    tee_flip() {
+        // Stalviršis: vertical front board, floor -> upper box top
+        color("SaddleBrown", part_alpha("tabletop"))
+            translate([kb_xL, stalvirsis_y0, 0])
+                cube([keyboard_width, front_wall_thick, upper_box_top]);
 
-    // Keyboard holder: horizontal shelf jutting forward from the board
-    color("Sienna", part_alpha("cradle"))
-        translate([kb_xL, kb_y0, stand_height])
-            cube([keyboard_width, keyboard_depth, material_thickness]);
+        // Keyboard holder: horizontal shelf jutting forward from the board
+        color("Sienna", part_alpha("tabletop"))
+            translate([kb_xL, kb_y0, stand_height])
+                cube([keyboard_width, keyboard_depth, material_thickness]);
 
-    // Keyboard placeholder, resting on the holder (in front of the board)
-    %translate([kb_xL, kb_y0, stand_height + material_thickness])
-        color("DimGray", 0.5)
-        cube([keyboard_width, keyboard_depth, keyboard_height]);
+        // Keyboard placeholder, resting on the holder (in front of the board).
+        // Hidden entirely unless nothing is being focused.
+        if (focus_part == "all")
+            %translate([kb_xL, kb_y0, stand_height + material_thickness])
+                color("DimGray", 0.5)
+                cube([keyboard_width, keyboard_depth, keyboard_height]);
+    }
 }
 
 // Cutter: a bottom groove channel for the wheel, running the full cabinet depth.
