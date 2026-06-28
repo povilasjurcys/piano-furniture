@@ -31,7 +31,7 @@ is_between = (transformed_as == "in-between");
 // --- Display (preview only; alpha is ignored in F6 render / STL export) ---
 global_transparency = 0.3; // alpha applied to every part except the focus part (1 = all opaque)
 focus_part = "tabletop";  // stays fully opaque. Options: all, shell, tabletop, pedals, none
-                     //   tabletop = stalviršis board + keyboard holder (the whole "T" piece)
+                     //   tabletop = front board + keyboard holder (the whole "T" piece)
 function part_alpha(name) = (focus_part == "all" || name == focus_part) ? 1 : global_transparency;
 
 // --- Keyboard (Casio CDP-S360) ---
@@ -72,7 +72,7 @@ leg_slot_width   = leg_thick + 2 * leg_side_clear; // snug slot around the leg
 // Width:  shell | KEYBOARD | shell  (side walls sit flush to the keyboard)
 total_width = keyboard_width + 2 * material_thickness;
 // Depth:  the keyboard protrudes in FRONT of the upper box; the upper box's
-// front wall is the stalviršis. Full (b-foot) depth = keyboard + upper box.
+// front wall is the tabletop board. Full (b-foot) depth = keyboard + upper box.
 upper_box_depth = 470;                              // depth of the "box on top" (back portion)
 total_depth     = keyboard_depth + upper_box_depth; // full cabinet depth
 top_shelf_depth = upper_box_depth;                  // (kept for legacy refs)
@@ -138,7 +138,7 @@ pedal_unit();              // left floating for now — to be re-homed later
 // EXTERNAL PIANO SHELL (the cabinet you see)
 //   * two "b"-profile side panels:
 //       - foot (bottom): full depth, floor up to the keyboard top
-//       - stem (top):    back portion only (behind the stalviršis) = upper box
+//       - stem (top):    back portion only (behind the tabletop board) = upper box
 //   * back wall: full width, floor up to just under the lid
 //   * top lid:   caps the upper box
 // ==========================================
@@ -149,7 +149,7 @@ module piano_shell_outer() {
             // foot: full depth, floor -> keyboard top
             translate([x, 0, 0])
                 cube([material_thickness, total_depth, side_height]);
-            // stem: back portion (behind the stalviršis), keyboard top -> upper box top
+            // stem: back portion (behind the tabletop board), keyboard top -> upper box top
             translate([x, 0, side_height])
                 cube([material_thickness, upper_box_depth - front_wall_thick, upper_box_height]);
         }
@@ -163,22 +163,30 @@ module piano_shell_outer() {
 }
 
 // ==========================================
-// "T" PIECE (rotated 90°) — stalviršis + keyboard holder  (work in progress)
-//   * stalviršis = vertical FRONT board, full height: its upper part is the
+// "T" PIECE (rotated 90°) — tabletop board + keyboard holder  (work in progress)
+//   * tabletop board = vertical FRONT board, full height: its upper part is the
 //     upper box's front wall, its lower part the wall behind the pedals
 //   * keyboard holder = horizontal shelf jutting FORWARD from the board at
 //     playing height; the keyboard rests on it, in front of the board
 // In depth cross-section this is a 90°-rotated capital "T" (⊢).
 // ==========================================
-stalvirsis_y0 = upper_box_depth - front_wall_thick;  // board back face (just behind the upper box front)
+tabletop_y0 = upper_box_depth - front_wall_thick;  // board back face (just behind the upper box front)
 kb_y0         = upper_box_depth;                       // keyboard / holder front area begins here
 
-// The flip pivot: the stalviršis/holder junction, an X-parallel axis.
-tee_pivot_y = upper_box_depth;   // = kb_y0 (stalviršis front face / holder back)
-tee_pivot_z = stand_height;      // holder bottom
+// The flip pivot: an X-parallel axis on the tabletop board. Its height is the shell
+// side top (730mm) so that, flipped flat, the tabletop lands level with the
+// shell sides and lies neatly on them.
+tee_pivot_y = upper_box_depth;   // tabletop board front face
+tee_pivot_z = side_height;       // shell side top (= 73cm)
+
+// Tabletop board bottom is trimmed so that, when laid flat in table mode, its back
+// end stops back_clearance short of the back wall's inner face (instead of
+// piercing it). Back end (flat) = pivot_y - (pivot_z - z0); solve for z0.
+back_clearance = 50;             // gap kept to the back wall when flat (table mode)
+tabletop_z0  = tee_pivot_z - (tee_pivot_y - (material_thickness + back_clearance));
 
 // In table mode the whole rigid "T" rotates 90° about the junction, so the
-// vertical stalviršis lies down flat (becomes the tabletop) and the keyboard
+// vertical tabletop board lies down flat (becomes the tabletop) and the keyboard
 // holder swings down vertical. Piano mode = no rotation.
 module tee_flip() {
     a = is_table ? -90 : 0;
@@ -190,10 +198,10 @@ module tee_flip() {
 
 module flip_table_assembly() {
     tee_flip() {
-        // Stalviršis: vertical front board, floor -> upper box top
+        // Tabletop board: vertical front board, tabletop_z0 -> upper box top
         color("SaddleBrown", part_alpha("tabletop"))
-            translate([kb_xL, stalvirsis_y0, 0])
-                cube([keyboard_width, front_wall_thick, upper_box_top]);
+            translate([kb_xL, tabletop_y0, tabletop_z0])
+                cube([keyboard_width, front_wall_thick, upper_box_top - tabletop_z0]);
 
         // Keyboard holder: horizontal shelf jutting forward from the board
         color("Sienna", part_alpha("tabletop"))
